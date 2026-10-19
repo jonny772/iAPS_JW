@@ -197,6 +197,40 @@ final class BaseAPSManager: APSManager, Injectable {
                 }
             }
             .store(in: &lifetime)
+
+        // Foreground backstop for a stalled loop. The .timeout in loop() resets isLooping when the
+        // pipeline hangs, but if iOS fully suspends the app its timers/Combine schedulers do not
+        // fire, so a loop suspended mid-enactment can come back foregrounded with isLooping still
+        // stuck true. On becoming active, recover that case explicitly.
+        Foundation.NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)
+            .receive(on: processQueue)
+            .sink { [weak self] (_: Foundation.Notification) in
+                self?.recoverStuckLoopIfNeeded()
+            }
+            .store(in: &lifetime)
+    }
+
+    // If a loop has been "in progress" longer than it could plausibly take, it has stalled (e.g.
+    // the app was suspended mid-loop). Reset isLooping so the status spinner clears and the
+    // re-entrancy guard stops blocking; looping then resumes on the next normal trigger without the
+    // user having to force-quit and relaunch.
+    //
+    // We deliberately do NOT call loop() directly here. The normal trigger
+    // (processReceivedBloodGlucose -> updatePumpData/ensureCurrentPumpData -> recommendsLoop)
+    // reconciles pump history before determineBasal recomputes IOB. Calling loop() straight from
+    // foreground would skip that reconciliation and could run determineBasal against a
+    // pumphistory.json that has not yet absorbed a dose delivered during suspension -- understating
+    // IOB and risking an additive SMB on top of insulin already delivered. Resetting the flag only
+    // keeps recovery free of any delivery decision.
+    private func recoverStuckLoopIfNeeded() {
+        guard appCoordinator.isLooping.value else { return }
+        let elapsed = Date().timeIntervalSince(lastStartLoopDate)
+        guard elapsed > Config.loopTimeout else { return }
+        warning(
+            .apsManager,
+            "Loop stuck in progress for \(Int(elapsed))s after returning to foreground. Resetting loop state."
+        )
+        appCoordinator.isLooping.send(false)
     }
 
     // Loop entry point
@@ -268,6 +302,17 @@ final class BaseAPSManager: APSManager, Injectable {
                 // Closed loop - enact suggested
                 return self.enactSuggested()
             }
+            // Safety net: if the pipeline (e.g. pump enactment over BLE) never completes —
+            // notably when iOS suspends the app mid-loop after backgrounding — fail the chain so
+            // the sink runs loopCompleted() and isLooping is reset. Without this the flag latches
+            // true, the status spinner sticks, and the re-entrancy guard blocks all future loops
+            // until the app is force-quit and relaunched.
+            .timeout(
+                .seconds(Config.loopTimeout),
+                scheduler: processQueue,
+                options: nil,
+                customError: { APSError.apsError(message: "Loop timed out") }
+            )
             .sink { [weak self] completion in
                 guard let self = self else { return }
                 loopStatRecord.end = Date()
