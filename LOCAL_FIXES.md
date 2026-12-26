@@ -47,6 +47,19 @@ matches one record. An interrupted prime that delivered less is still counted as
 
 `1726a5b8f` re-enabled the scheduled upstream sync. It leaves no file difference from upstream today.
 
+## 4. fastlane 2.241 (temporary)
+
+Cherry-picked from upstream `dev` (`b3d1c251d`). With the older fastlane, the build workflow reports a
+failure after a successful TestFlight upload. Drop this once it reaches upstream `main`.
+
+**File:** `Gemfile`
+
+## Merge log
+
+- 2026-12-26: merged upstream 8.3.9 (`486f85b27`, app version 8.3.92) on `merge/upstream-8.3.9`.
+  No conflicts. Upstream did not change its DanaKit version, so fix 2 needed no rework. Newer DanaKit
+  (`dev` and `loop-3-dev`) still imports primes as boluses, so fix 2 is still needed.
+
 ## Known issue, not fixed
 
 Deleting a bolus from treatment history can silently do nothing. With Nightscout upload on, the local
