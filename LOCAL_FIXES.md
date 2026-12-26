@@ -58,6 +58,13 @@ failure after a successful TestFlight upload. Drop this once it reaches upstream
 
 **File:** `Gemfile`
 
+## 5. Helper jobs on standard Macs
+
+GitHub had too few `xcode-27` runners, so builds were cancelled while queued. The secrets and certificate
+jobs run on `macos-latest` again, as they did before 8.3.9. Only the build job needs `xcode-27`.
+
+**Files:** `.github/workflows/validate_secrets.yml`, `.github/workflows/create_certs.yml`
+
 ## Merge log
 
 - 2026-12-26: merged upstream 8.3.9 (`486f85b27`, app version 8.3.92) on `merge/upstream-8.3.9`.
