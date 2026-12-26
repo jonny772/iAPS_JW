@@ -41,7 +41,11 @@ matches one record. An interrupted prime that delivered less is still counted as
 **Commit:** DanaKit `0184fd80f`, on top of upstream's pinned `5872e4452`
 (branch `fix/prime-not-counted-as-bolus`)
 
-**Status:** never compiled, and not tested on a pump.
+**Status:** never compiled, not tested on a pump, and **not included in the 8.3.92 build**. The fix
+exists only in the local DanaKit checkout, so app-started primes can still be counted as insulin.
+
+**To do:** create our own DanaKit fork and branch, push the commit above to it, point `.gitmodules` and
+the DanaKit submodule at it, then rebuild and check a prime on the pump.
 
 ## 3. Upstream sync workflow
 
