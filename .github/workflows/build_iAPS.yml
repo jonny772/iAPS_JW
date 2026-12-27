@@ -2,6 +2,11 @@ name: 4. Build iAPS
 run-name: Build iAPS (${{ github.ref_name }})
 on:
   workflow_dispatch:
+    inputs:
+      skip_checks:
+        description: "Skip the secrets and certificate checks (needs one Mac instead of five)"
+        type: boolean
+        default: false
   
   # this will trigger this workflow for any push to any branch that this workflow is
   # active on, *but*, the auto_build_check job will check to see if this branch is
@@ -44,7 +49,9 @@ jobs:
   check_certs: 
     needs: auto_build_check
     name: Check certificates
-    if: needs.auto_build_check.outputs.AUTO_BUILD_ENABLED == 'true' || github.event_name == 'workflow_dispatch'
+    if: |
+      !inputs.skip_checks &&
+      (needs.auto_build_check.outputs.AUTO_BUILD_ENABLED == 'true' || github.event_name == 'workflow_dispatch')
     uses: ./.github/workflows/create_certs.yml
     secrets: inherit
   check_latest_from_upstream:
@@ -67,7 +74,12 @@ jobs:
   # Builds iAPS
   build:
     name: Build
-    needs: [check_certs,check_latest_from_upstream]
+    needs: [auto_build_check, check_certs, check_latest_from_upstream]
+    # Runs after the checks pass, or without them when skip_checks is set on a manual run.
+    if: |
+      !cancelled() && needs.auto_build_check.result == 'success' &&
+      (inputs.skip_checks ||
+      (needs.check_certs.result == 'success' && needs.check_latest_from_upstream.result == 'success'))
     runs-on: xcode-27
     permissions:
       contents: write

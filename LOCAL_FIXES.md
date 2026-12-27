@@ -65,6 +65,13 @@ jobs run on `macos-latest` again, as they did before 8.3.9. Only the build job n
 
 **Files:** `.github/workflows/validate_secrets.yml`, `.github/workflows/create_certs.yml`
 
+## 6. Option to skip the pre-checks
+
+A manual run of "4. Build iAPS" has a `skip_checks` option, off by default. It goes straight to the build,
+so it needs one Mac instead of five. If signing fails, run "3. Create Certificates" and build again.
+
+**File:** `.github/workflows/build_iAPS.yml`
+
 ## Merge log
 
 - 2026-12-26: merged upstream 8.3.9 (`486f85b27`, app version 8.3.92) on `merge/upstream-8.3.9`.
